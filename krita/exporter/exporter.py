@@ -1,5 +1,5 @@
-from PyQt6.QtWidgets import *
-from PyQt6.QtCore import *
+from PyQt5.QtWidgets import *
+from PyQt5.QtCore import *
 from krita import DockWidget, Krita, InfoObject
 
 ignore_start = "_" # ignore
@@ -38,6 +38,9 @@ class Exporter(DockWidget):
 
         self.prefix_number = QCheckBox()
         form.addRow("Prefix Number", self.prefix_number)
+
+        self.keep_order = QCheckBox()
+        form.addRow("Keep Order", self.keep_order)
 
         formWidget.setLayout(form)
         mainWidget.layout().addWidget(formWidget)
@@ -103,8 +106,12 @@ class Exporter(DockWidget):
             return
 
         if node_name.startswith(group_start):
-            for child in reversed(node.childNodes()):
+            children = list(reversed(node.childNodes()))
+            for idx, child in enumerate(children):
                 new_prefix = prefix
+                if self.keep_order.isChecked():
+                    new_prefix += self.order_prefix(idx, len(children))
+                    new_prefix += self.file_sep()
                 if not node_name.endswith(skip_group_name_end):
                     new_prefix += node_name[1:].strip()
                     new_prefix += self.file_sep()
@@ -145,12 +152,15 @@ class Exporter(DockWidget):
                 self.doc.waitForDone()
 
                 toggle_name = toggle_group.name().strip()[1:]
-                for child in reversed(toggle_group.childNodes()):
+                toggle_children = list(reversed(toggle_group.childNodes()))
+                for idx, child in enumerate(toggle_children):
                     temp_names = names.copy()
                     child.setVisible(True)
                     self.doc.refreshProjection() # this is costly
 
                     temp_names.append(prefix + node_name)
+                    if self.keep_order.isChecked():
+                        temp_names.append(self.order_prefix(idx, len(toggle_children)))
                     for x in [toggle_name + child.name().strip()]:
                         temp_names.append(x)
 
@@ -168,6 +178,10 @@ class Exporter(DockWidget):
         if i < 10:
             x = "0" + x
         return "0" + x
+
+    def order_prefix(self, idx, total):
+        width = max(1, len(str(total - 1)))
+        return str(idx).zfill(width)
 
     def collect_info(self, node):
         toggle_group = None
